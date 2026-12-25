@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TURBO Q — Arduino UNO Q Arcade Racer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Main Full-Viewport Pseudo-3D Racing Canvas -->
+    <canvas id="gameCanvas" aria-label="Turbo Q Arcade Racing Game"></canvas>
+
+    <!-- CV-Friendly High-Contrast HUD Layer (Visible during race) -->
+    <div id="hud" class="hud hidden" aria-live="off">
+      <!-- TOP-LEFT: Minimap ROI (Designed for UNO Q #2 Camera) -->
+      <section class="hud-card cv-box minimap-card" aria-label="Track Minimap">
+        <span class="fiducial tl"></span><span class="fiducial tr"></span>
+        <span class="fiducial bl"></span><span class="fiducial br"></span>
+        <div class="card-header">
+          <span class="tag">CO-PILOT MAP</span>
+          <span id="turnBadge" class="turn-badge straight">↑ STRAIGHT</span>
+        </div>
+        <canvas id="minimapCanvas" width="160" height="140"></canvas>
+      </section>
+
+      <!-- TOP-CENTER: Timer, Score & Multiplier -->
+      <section class="hud-center">
+        <div class="timer-pill">
+          <span class="timer-label">TIME</span>
+          <span id="timerValue" class="timer-value">45.0</span>
+        </div>
+        <div class="score-row">
+          <div class="score-box">
+            <span class="mini-label">SCORE</span>
+            <span id="scoreValue" class="score-value">000000</span>
+          </div>
+          <div class="score-box mult-box">
+            <span class="mini-label">MULT</span>
+            <span id="multValue" class="mult-value">1.0x</span>
+          </div>
+        </div>
+        <div id="eventCallout" class="event-callout" aria-live="polite"></div>
+      </section>
+
+      <!-- TOP-RIGHT: Tachometer / RPM & Speed ROI (Designed for UNO Q #2 Camera) -->
+      <section class="hud-card cv-box rpm-card" aria-label="Speedometer and Tachometer">
+        <span class="fiducial tl"></span><span class="fiducial tr"></span>
+        <span class="fiducial bl"></span><span class="fiducial br"></span>
+        <div class="card-header">
+          <span class="tag">RPM / SHIFT</span>
+          <span id="powerModeBadge" class="power-badge">SPORT 100%</span>
+        </div>
+        <!-- 8-Segment High-Contrast RPM Bar (Matches 8 Modulino Pixels) -->
+        <div id="rpmPixels" class="rpm-pixels" role="meter" aria-label="Engine RPM" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="pixel-led"></div><div class="pixel-led"></div>
+          <div class="pixel-led"></div><div class="pixel-led"></div>
+          <div class="pixel-led"></div><div class="pixel-led"></div>
+          <div class="pixel-led"></div><div class="pixel-led"></div>
+        </div>
+        <div class="speed-readout">
+          <span id="speedValue" class="speed-num">0</span>
+          <span class="speed-unit">KM/H</span>
+        </div>
+        <div class="bars-stack">
+          <div class="bar-row">
+            <span>POWER DIAL</span>
+            <div class="bar-track"><div id="powerBarFill" class="bar-fill power-fill"></div></div>
+          </div>
+          <div class="bar-row">
+            <span id="turboBarLabel">TURBO READY</span>
+            <div class="bar-track"><div id="nosBarFill" class="bar-fill nos-fill" style="width:100%"></div></div>
+          </div>
+          <div class="bar-row">
+            <span id="shieldBarLabel">SHIELD READY</span>
+            <div class="bar-track"><div id="shieldBarFill" class="bar-fill shield-fill" style="width:100%"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOTTOM-CENTER: Live Modulino Wheel Mirror + Connection Status -->
+      <section class="wheel-mirror" aria-label="Modulino Steering Mirror">
+        <div class="mirror-item">
+          <span class="m-label">STEER (IMU)</span>
+          <div class="steer-gauge"><div id="steerDot" class="steer-dot"></div></div>
+        </div>
+        <div class="mirror-item">
+          <span class="m-label">KNOB DIAL</span>
+          <span id="mirrorKnob" class="m-val">100%</span>
+        </div>
+        <div class="mirror-buttons">
+          <span id="btnIndicatorA" class="m-btn">A: SHIELD</span>
+          <span id="btnIndicatorB" class="m-btn">B: TURBO</span>
+          <span id="btnIndicatorC" class="m-btn">C: SIREN</span>
+        </div>
+        <div class="mirror-item">
+          <span id="wsStatus" class="ws-pill offline">KB MODE</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Big Countdown Overlay (3 - 2 - 1 - GO!) -->
+    <div id="countdownOverlay" class="countdown-overlay hidden">
+      <div id="countdownText" class="countdown-text">3</div>
+    </div>
+
+    <!-- TITLE / ATTRACT SCREEN -->
+    <div id="titleScreen" class="overlay-screen">
+      <div class="title-panel">
+        <div class="brand-kicker" id="subtitleText">DUAL ARDUINO UNO Q • MODULINO ARCADE</div>
+        <h1 class="game-logo" id="titleText">TURBO Q</h1>
+        <p class="tagline">Constant auto-throttle. Crank the Knob for speed. Dodge traffic. Hit NOS.</p>
+
+        <div class="duration-selector" role="group" aria-label="Race Duration">
+          <span class="dur-label">RACE LENGTH:</span>
+          <button type="button" class="dur-btn" data-sec="30">30s</button>
+          <button type="button" class="dur-btn active" data-sec="45">45s</button>
+          <button type="button" class="dur-btn" data-sec="60">60s</button>
+        </div>
+
+        <button type="button" id="startBtn" class="primary-cta">
+          PRESS BTN B / ENTER TO RACE
+        </button>
+        <div style="margin-top:-8px; margin-bottom:16px;">
+          <a href="calibrate.html" class="secondary-cta" style="text-decoration:none; display:inline-block; font-size:12px;">
+            ⚙ CALIBRATE UNO Q STEERING &amp; MODULINOS
+          </a>
+        </div>
+
+        <div class="controls-grid">
+          <div class="ctrl-card">
+            <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd>
+            <span>Steer <em>(Modulino Movement)</em></span>
+          </div>
+          <div class="ctrl-card">
+            <kbd>Q</kbd> <kbd>E</kbd> / <kbd>↑</kbd> <kbd>↓</kbd>
+            <span>Engine Power 50–120% <em>(Knob)</em></span>
+          </div>
+          <div class="ctrl-card">
+            <kbd>S</kbd> / <kbd>Shift</kbd>
+            <span>2.5s Neon Shield Smash <em>(Btn A)</em></span>
+          </div>
+          <div class="ctrl-card">
+            <kbd>Space</kbd> / <kbd>N</kbd>
+            <span>3s Purple Turbo (5s CD) <em>(Btn B)</em></span>
+          </div>
+          <div class="ctrl-card">
+            <kbd>H</kbd>
+            <span>Cyber Siren Clear Traffic <em>(Btn C)</em></span>
+          </div>
+          <div class="ctrl-card">
+            <kbd>Btn A/C</kbd> + <kbd>Btn B</kbd>
+            <span>Menu Nav &amp; Enter <em>(Buttons)</em></span>
+          </div>
+        </div>
+
+        <div class="mini-leaderboard">
+          <div class="lb-title">TOP BOOTH DRIVERS</div>
+          <ol id="titleLeaderboard" class="lb-list"></ol>
+        </div>
+      </div>
+    </div>
+
+    <!-- FINISH / LEADERBOARD ENTRY SCREEN -->
+    <div id="finishScreen" class="overlay-screen hidden">
+      <div class="finish-panel">
+        <div class="brand-kicker">TIME'S UP!</div>
+        <h2 class="finish-heading">FINISH LINE</h2>
+
+        <div class="stats-grid">
+          <div class="stat-tile">
+            <span class="stat-label">FINAL SCORE</span>
+            <span id="finalScore" class="stat-val accent">0</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">DISTANCE</span>
+            <span id="finalDistance" class="stat-val">0.0 km</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">TOP SPEED</span>
+            <span id="finalTopSpeed" class="stat-val">0 km/h</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">NEAR MISSES</span>
+            <span id="finalNearMiss" class="stat-val">0</span>
+          </div>
+        </div>
+
+        <!-- 3-Letter Arcade Initials (Modulino Buttons A/C + B Enter!) -->
+        <div id="initialsBox" class="initials-box">
+          <div class="initials-prompt">ENTER INITIALS: BTN A (←) • BTN C (→) • BTN B (CONFIRM)</div>
+          <div class="initials-slots">
+            <span id="slot0" class="char-slot active">A</span>
+            <span id="slot1" class="char-slot">A</span>
+            <span id="slot2" class="char-slot">A</span>
+          </div>
+          <button type="button" id="saveScoreBtn" class="secondary-cta">CONFIRM (BTN B / ENTER)</button>
+        </div>
+
+        <div class="mini-leaderboard">
+          <div class="lb-title">BOOTH LEADERBOARD</div>
+          <ol id="finishLeaderboard" class="lb-list"></ol>
+        </div>
+
+        <div class="cta-banner">
+          <span id="ctaHeadline">BUILD WITH ARDUINO UNO Q + EDGE IMPULSE</span>
+          <strong id="ctaUrl">arduino.cc/uno-q</strong>
+        </div>
+
+        <button type="button" id="restartBtn" class="primary-cta">
+          RACE AGAIN (BTN B / ENTER)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="game.js?v=4"></script>
+</body>
+</html>

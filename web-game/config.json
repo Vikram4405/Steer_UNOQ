@@ -1,0 +1,16 @@
+{
+  "gameTitle": "TURBO Q",
+  "subtitle": "DUAL ARDUINO UNO Q • MODULINO ARCADE",
+  "defaultDurationSec": 45,
+  "durationOptions": [30, 45, 60],
+  "websocketUrl": "ws://localhost:8765",
+  "ctaHeadline": "BUILD WITH ARDUINO UNO Q + EDGE IMPULSE",
+  "ctaUrl": "arduino.cc/uno-q",
+  "billboards": [
+    { "text": "ARDUINO UNO Q", "sub": "DUAL-BRAIN POWER", "color": "#00f0ff" },
+    { "text": "EDGE IMPULSE", "sub": "VISION ON THE EDGE", "color": "#ff2a85" },
+    { "text": "MODULINO", "sub": "PLUG & RACE QWIIC", "color": "#ffe600" },
+    { "text": "BEAT THE BOOTH", "sub": "TOP SCORE WINS SWAG", "color": "#39ff14" },
+    { "text": "DUAL UNO Q", "sub": "AI CO-PILOT VISION", "color": "#b84dff" }
+  ]
+}

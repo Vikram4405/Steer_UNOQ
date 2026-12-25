@@ -1,0 +1,26 @@
+{
+  "calibrated": true,
+  "center": [
+    -0.0286,
+    1.0108,
+    0.2288
+  ],
+  "left": [
+    0.9956,
+    -0.0584,
+    0.2043
+  ],
+  "right": [
+    -0.9493,
+    -0.2115,
+    0.1829
+  ],
+  "deadzone": 0.07,
+  "smoothing": 0.35,
+  "invert_knob": false,
+  "button_map": {
+    "btnA": "a",
+    "btnB": "b",
+    "btnC": "c"
+  }
+}
