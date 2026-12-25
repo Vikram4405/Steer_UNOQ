@@ -42,7 +42,7 @@ python laptop_bridge.py
 
 ---
 
-## Marketing & Trade-Show Customization
+## Customization
 Edit [`web-game/config.json`](web-game/config.json) to customize trackside neon billboards, race duration options (`30s / 45s / 60s`), game title, and end-screen CTA link in seconds — no build step required.
 
 ## Controls Summary
