@@ -1,6 +1,6 @@
 # TURBO Q — Arduino UNO Q Dual-Brain Steering Wheel & Arcade Racer
 
-An interactive, trade-show-ready OutRun-style neon arcade racing game controlled by an **Arduino UNO Q** steering wheel with **5 daisy-chained Qwiic Modulinos** — engineered to offload animations, matrix rendering, and audio sequencing to the **Qualcomm Dragonwing QRB2210** Linux MPU while keeping the **STM32U585** MCU as a deterministic 40 Hz hardware I/O driver.
+An interactive,  OutRun-style neon arcade racing game controlled by an **Arduino UNO Q** steering wheel with **5 daisy-chained Qwiic Modulinos** — engineered to offload animations, matrix rendering, and audio sequencing to the **Qualcomm Dragonwing QRB2210** Linux MPU while keeping the **STM32U585** MCU as a deterministic 40 Hz hardware I/O driver.
 
 ---
 
