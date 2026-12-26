@@ -111,11 +111,13 @@
         <h1 class="game-logo" id="titleText">TURBO Q</h1>
         <p class="tagline">Constant auto-throttle. Crank the Knob for speed. Dodge traffic. Hit NOS.</p>
 
-        <div class="duration-selector" role="group" aria-label="Race Duration">
-          <span class="dur-label">RACE LENGTH:</span>
-          <button type="button" class="dur-btn" data-sec="30">30s</button>
-          <button type="button" class="dur-btn active" data-sec="45">45s</button>
-          <button type="button" class="dur-btn" data-sec="60">60s</button>
+        <div class="duration-selector" aria-label="Race Duration">
+          <span class="dur-label">MODE:</span>
+          <span class="dur-btn active" style="cursor:default;">30s FIXED TIME ATTACK</span>
+        </div>
+        <div id="lastRunBanner" class="cta-banner hidden" style="margin-bottom:14px;">
+          <span id="lastRunText">LAST RUN: 0 PTS • 0.00 km • 0 km/h</span>
+          <strong style="color:#39ff14;">FINISH!</strong>
         </div>
 
         <button type="button" id="startBtn" class="primary-cta">
@@ -214,6 +216,7 @@
     </div>
   </div>
 
-  <script type="module" src="game.js?v=4"></script>
+  <script src="libs/socket.io.min.js"></script>
+  <script type="module" src="game.js?v=6"></script>
 </body>
 </html>

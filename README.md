@@ -25,20 +25,21 @@ All 5 Modulinos are daisy-chained directly on the UNO Q's 3.3 V Qwiic (`Wire1`) 
 
 ## Quick Start
 
-### 1. Deploy to Arduino UNO Q (Arduino App Lab)
+### 1. Deploy Standalone App to Arduino UNO Q (Zero Laptop Scripts Needed!)
 1. Open **Arduino App Lab** and connect to your UNO Q.
 2. Click **`+` (Create new App)** → **Import or install App** → select [`turbo-q-steering-v2.zip`](turbo-q-steering-v2.zip).
-3. Click **Run**.
+3. Click **Run** (or set it as the board's default startup app so it launches automatically on boot!).
+4. Open **`http://Arduino.local:7000`** (or **`http://<UNO_Q_IP>:7000`**) in any browser on the same Wi-Fi!
+   * **Pulsing RED Pixels**: Waiting for a browser to connect.
+   * **Glowing GREEN Pixels**: Connected & Ready — press **Button B** to launch a fixed **30-second** race!
+   * **3D Calibration Studio**: `http://Arduino.local:7000/calibrate.html`
 
-### 2. Start the Laptop Bridge & Game
+### 2. Optional Local Laptop Fallback Mode
 ```bash
 pip install websockets
 python laptop_bridge.py
 ```
-*(On Windows, you can simply double-click `START_TURBO_Q.bat`!)*
-
-* **Play TURBO Q:** `http://localhost:8000`
-* **Interactive 3D Steering Calibration Studio:** `http://localhost:8000/calibrate.html`
+*(Or double-click `START_TURBO_Q.bat` on Windows to serve `http://localhost:8000`.)*
 
 ---
 

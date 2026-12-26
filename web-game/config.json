@@ -1,8 +1,8 @@
 {
   "gameTitle": "TURBO Q",
   "subtitle": "DUAL ARDUINO UNO Q • MODULINO ARCADE",
-  "defaultDurationSec": 45,
-  "durationOptions": [30, 45, 60],
+  "defaultDurationSec": 30,
+  "durationOptions": [30],
   "websocketUrl": "ws://localhost:8765",
   "ctaHeadline": "BUILD WITH ARDUINO UNO Q + EDGE IMPULSE",
   "ctaUrl": "arduino.cc/uno-q",

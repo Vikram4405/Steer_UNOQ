@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TURBO Q — UNO Q Modulino Calibration Studio</title>
+  <style>
+    :root {
+      --bg: #080614;
+      --card: #111028;
+      --border: rgba(0, 240, 255, 0.28);
+      --cyan: #00f0ff;
+      --pink: #ff2a85;
+      --yellow: #ffe600;
+      --green: #39ff14;
+      --red: #ff3355;
+      --text: #f3f6ff;
+      --muted: #939ec4;
+      --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      --sans: "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top, #170e38, var(--bg) 65%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      padding: 20px 24px 40px;
+    }
+    .topbar {
+      max-width: 1120px;
+      margin: 0 auto 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .title-group h1 {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+    .title-group p {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      background: rgba(255,255,255,0.08);
+      color: var(--muted);
+    }
+    .pill.ok {
+      background: rgba(57, 255, 20, 0.18);
+      color: var(--green);
+      border: 1px solid rgba(57, 255, 20, 0.45);
+    }
+    .pill.warn {
+      background: rgba(255, 230, 0, 0.15);
+      color: var(--yellow);
+      border: 1px solid rgba(255, 230, 0, 0.4);
+    }
+    .race-link {
+      text-decoration: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, var(--pink), #ff6b00);
+      color: #fff;
+      font-family: var(--mono);
+      font-weight: 900;
+      font-size: 13px;
+      box-shadow: 0 0 18px rgba(255, 42, 133, 0.45);
+    }
+
+    .grid {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    .card h2 {
+      font-family: var(--mono);
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      color: var(--cyan);
+      margin-bottom: 14px;
+      text-transform: uppercase;
+    }
+
+    /* Steering Live Gauge */
+    .steer-hero {
+      background: #070612;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .dir-readout {
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 900;
+      margin-bottom: 12px;
+    }
+    .dir-left { color: var(--cyan); }
+    .dir-center { color: var(--green); }
+    .dir-right { color: var(--pink); }
+
+    .gauge-track {
+      position: relative;
+      height: 26px;
+      background: linear-gradient(90deg, rgba(0,240,255,0.25), rgba(57,255,20,0.18) 50%, rgba(255,42,133,0.25));
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.18);
+      margin-bottom: 8px;
+    }
+    .gauge-center-tick {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255,255,255,0.45);
+    }
+    .gauge-thumb {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 16px var(--cyan);
+      transform: translate(-50%, -50%);
+      transition: left 0.04s linear;
+    }
+    .gauge-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* 3-Step Calibration Wizard */
+    .steps-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .step-box {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: center;
+    }
+    .step-box.active-step {
+      border-color: var(--yellow);
+      box-shadow: 0 0 16px rgba(255, 230, 0, 0.22);
+    }
+    .step-box.done-step {
+      border-color: rgba(57, 255, 20, 0.5);
+    }
+    .step-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--yellow);
+      font-weight: 800;
+    }
+    .step-title {
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .step-vec {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .btn {
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--cyan);
+      background: rgba(0, 240, 255, 0.13);
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn:hover { background: rgba(0, 240, 255, 0.25); }
+    .btn.pink {
+      border-color: var(--pink);
+      background: rgba(255, 42, 133, 0.15);
+      color: #ff7ab2;
+    }
+
+    .wizard-tip {
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255, 230, 0, 0.08);
+      border: 1px solid rgba(255, 230, 0, 0.25);
+      padding: 9px 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+
+    .sliders {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .slider-group {
+      background: rgba(255,255,255,0.03);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .slider-group input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+    }
+
+    /* Daisy-Chain Modules Health List */
+    .module-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mod-item {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .mod-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .mod-name {
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #444;
+      display: inline-block;
+    }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    .mod-live {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .btn-badges {
+      display: flex;
+      gap: 6px;
+    }
+    .b-chip {
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 800;
+      background: #1a1c34;
+      color: var(--muted);
+    }
+    .b-chip.pressed {
+      background: var(--green);
+      color: #050811;
+      box-shadow: 0 0 12px var(--green);
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="title-group">
+      <h1>UNO Q • STEERING &amp; MODULINO CALIBRATION</h1>
+      <p>Daisy-chain check + 3-pose Left / Center / Right steering calibration</p>
+    </div>
+    <div class="status-row">
+      <span id="bridgePill" class="pill warn">BRIDGE: CONNECTING...</span>
+      <span id="unoPill" class="pill warn">UNO Q: WAITING FOR PACKETS</span>
+      <a href="index.html" class="race-link">LAUNCH TURBO Q RACE →</a>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- LEFT COLUMN: Steering Calibration -->
+    <section class="card">
+      <h2>1. Left / Center / Right Steering Calibration</h2>
+
+      <div class="steer-hero">
+        <div id="dirReadout" class="dir-readout dir-center">CENTER • 0%</div>
+        <div class="gauge-track">
+          <div class="gauge-center-tick"></div>
+          <div id="gaugeThumb" class="gauge-thumb"></div>
+        </div>
+        <div class="gauge-labels">
+          <span>◄ -100% FULL LEFT (CYAN LED)</span>
+          <span>0% NEUTRAL</span>
+          <span>+100% FULL RIGHT (PINK LED) ►</span>
+        </div>
+      </div>
+
+      <div class="wizard-tip" id="wizardTip">
+        <strong>Hands-free calibration:</strong> Hold the wheel in the highlighted pose and either click the button below <strong>OR click the Modulino Knob</strong> right on your steering wheel!
+      </div>
+
+      <div class="steps-row">
+        <div id="stepCenter" class="step-box active-step">
+          <span class="step-num">STEP 1</span>
+          <span class="step-title">Hold CENTER</span>
+          <span id="vecCenter" class="step-vec">[0.00, 0.00, 1.00]</span>
+          <button type="button" class="btn" id="btnCapCenter">CAPTURE CENTER</button>
+        </div>
+        <div id="stepLeft" class="step-box">
+          <span class="step-num">STEP 2</span>
+          <span class="step-title">Turn LEFT ~45°</span>
+          <span id="vecLeft" class="step-vec">[-0.55, 0.00, 0.83]</span>
+          <button type="button" class="btn" id="btnCapLeft">CAPTURE LEFT</button>
+        </div>
+        <div id="stepRight" class="step-box">
+          <span class="step-num">STEP 3</span>
+          <span class="step-title">Turn RIGHT ~45°</span>
+          <span id="vecRight" class="step-vec">[0.55, 0.00, 0.83]</span>
+          <button type="button" class="btn" id="btnCapRight">CAPTURE RIGHT</button>
+        </div>
+      </div>
+
+      <div class="sliders">
+        <div class="slider-group">
+          <label><span>CENTER DEADZONE</span><strong id="dzVal">7%</strong></label>
+          <input type="range" id="dzSlider" min="0" max="25" value="7" />
+        </div>
+        <div class="slider-group">
+          <label><span>IMU SMOOTHING</span><strong id="smVal">35%</strong></label>
+          <input type="range" id="smSlider" min="0" max="85" value="35" />
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: All 5 Daisy-Chained Modulinos Live Check -->
+    <section class="card">
+      <h2>2. Daisy-Chained Modulinos Live Check</h2>
+      <div class="module-list">
+        <!-- 1. Movement -->
+        <div class="mod-item">
+          <div class="mod-info">
+            <div class="mod-name"><span id="dotMov" class="dot"></span> Modulino Movement <small>(Top-Right • 0x6A)</small></div>
+            <div id="liveMov" class="mod-live">ax: 0.00g | ay: 0.00g | az: 0.00g</div>
+          </div>
+          <button type="button" class="btn pink" id="btnResetCal">RESET</button>
+        </div>
+
+        <!-- 2. Buttons -->
+        <div class="mod-item">
+          <div class="mod-info">
+            <div class="mod-name"><span id="dotBtn" class="dot"></span> Modulino Buttons <small>(Bottom-Left • 0x7C)</small></div>
+            <div class="mod-live">A = Drift • B = NOS • C = Horn</div>
+          </div>
+          <div class="btn-badges">
+            <span id="chipA" class="b-chip">A</span>
+            <span id="chipB" class="b-chip">B</span>
+            <span id="chipC" class="b-chip">C</span>
+          </div>
+        </div>
+
+        <!-- 3. Knob -->
+        <div class="mod-item">
+          <div class="mod-info">
+            <div class="mod-name"><span id="dotKnb" class="dot"></span> Modulino Knob <small>(Top-Left • 0x74)</small></div>
+            <div id="liveKnb" class="mod-live">Encoder: 0 | Click: Released</div>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="invertKnobChk" />
+            <span>Flip Dir</span>
+          </label>
+        </div>
+
+        <!-- 4. Pixels -->
+        <div class="mod-item">
+          <div class="mod-info">
+            <div class="mod-name"><span id="dotPix" class="dot"></span> Modulino Pixels <small>(Center • 0x6C)</small></div>
+            <div class="mod-live">Shows live Cyan (Left) / Green (Center) / Pink (Right)</div>
+          </div>
+          <button type="button" class="btn" id="btnTestPixels">RAINBOW TEST</button>
+        </div>
+
+        <!-- 5. Buzzer -->
+        <div class="mod-item">
+          <div class="mod-info">
+            <div class="mod-name"><span id="dotBuz" class="dot"></span> Modulino Buzzer <small>(Bottom-Right • 0x3C)</small></div>
+            <div class="mod-live">Chimes on calibration capture &amp; race events</div>
+          </div>
+          <button type="button" class="btn" id="btnTestBuzzer">BEEP TEST</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="libs/socket.io.min.js"></script>
+  <script>
+    const wsUrl = `ws://${location.hostname || "localhost"}:8765`;
+    let ws = null;
+    let sio = null;
+    let wizardStage = 0; // 0 -> center, 1 -> left, 2 -> right, 3 -> done
+    const stageOrder = ["center", "left", "right"];
+
+    const el = {
+      bridgePill: document.getElementById("bridgePill"),
+      unoPill: document.getElementById("unoPill"),
+      dirReadout: document.getElementById("dirReadout"),
+      gaugeThumb: document.getElementById("gaugeThumb"),
+      wizardTip: document.getElementById("wizardTip"),
+      stepCenter: document.getElementById("stepCenter"),
+      stepLeft: document.getElementById("stepLeft"),
+      stepRight: document.getElementById("stepRight"),
+      vecCenter: document.getElementById("vecCenter"),
+      vecLeft: document.getElementById("vecLeft"),
+      vecRight: document.getElementById("vecRight"),
+      dzSlider: document.getElementById("dzSlider"),
+      smSlider: document.getElementById("smSlider"),
+      dzVal: document.getElementById("dzVal"),
+      smVal: document.getElementById("smVal"),
+      dotMov: document.getElementById("dotMov"),
+      dotBtn: document.getElementById("dotBtn"),
+      dotKnb: document.getElementById("dotKnb"),
+      dotPix: document.getElementById("dotPix"),
+      dotBuz: document.getElementById("dotBuz"),
+      liveMov: document.getElementById("liveMov"),
+      liveKnb: document.getElementById("liveKnb"),
+      chipA: document.getElementById("chipA"),
+      chipB: document.getElementById("chipB"),
+      chipC: document.getElementById("chipC"),
+      invertKnobChk: document.getElementById("invertKnobChk")
+    };
+
+    function send(obj) {
+      if (sio && sio.connected) {
+        sio.emit("cmd", obj);
+        return;
+      }
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(obj));
+      }
+    }
+
+    function updateStepHighlight() {
+      const boxes = [el.stepCenter, el.stepLeft, el.stepRight];
+      boxes.forEach((b, idx) => {
+        b.classList.toggle("active-step", idx === wizardStage);
+        b.classList.toggle("done-step", idx < wizardStage);
+      });
+      if (wizardStage === 0) {
+        el.wizardTip.innerHTML = "<strong>Step 1 of 3:</strong> Hold the wheel <strong>STRAIGHT / CENTER</strong> comfortably, then press <strong>Modulino Knob</strong> (or click Capture Center).";
+      } else if (wizardStage === 1) {
+        el.wizardTip.innerHTML = "<strong>Step 2 of 3:</strong> Tilt the wheel <strong>LEFT (~45°)</strong>, then press <strong>Modulino Knob</strong> (or click Capture Left).";
+      } else if (wizardStage === 2) {
+        el.wizardTip.innerHTML = "<strong>Step 3 of 3:</strong> Tilt the wheel <strong>RIGHT (~45°)</strong>, then press <strong>Modulino Knob</strong> (or click Capture Right).";
+      } else {
+        el.wizardTip.innerHTML = "<strong>✔ Calibration Saved!</strong> Tilt Left &amp; Right to verify the gauge &amp; Modulino Pixels match, then click <strong>LAUNCH TURBO Q RACE →</strong>!";
+      }
+    }
+
+    function capturePose(pose, nextStage) {
+      send({ cmd: "capture", pose });
+      wizardStage = nextStage;
+      updateStepHighlight();
+    }
+
+    document.getElementById("btnCapCenter").onclick = () => capturePose("center", 1);
+    document.getElementById("btnCapLeft").onclick = () => capturePose("left", 2);
+    document.getElementById("btnCapRight").onclick = () => capturePose("right", 3);
+    document.getElementById("btnTestPixels").onclick = () => send({ cmd: "test_pixels" });
+    document.getElementById("btnTestBuzzer").onclick = () => send({ cmd: "test_buzzer" });
+    document.getElementById("btnResetCal").onclick = () => {
+      send({ cmd: "reset_cal" });
+      wizardStage = 0;
+      updateStepHighlight();
+    };
+
+    el.dzSlider.oninput = () => {
+      el.dzVal.textContent = `${el.dzSlider.value}%`;
+      send({ cmd: "settings", deadzone: Number(el.dzSlider.value) / 100 });
+    };
+    el.smSlider.oninput = () => {
+      el.smVal.textContent = `${el.smSlider.value}%`;
+      send({ cmd: "settings", smoothing: Number(el.smSlider.value) / 100 });
+    };
+    el.invertKnobChk.onchange = () => {
+      send({ cmd: "settings", invert_knob: el.invertKnobChk.checked });
+    };
+
+    function setDot(dotEl, connected, ok) {
+      dotEl.className = "dot " + (!connected ? "" : (ok ? "ok" : "err"));
+    }
+
+    function handleState(d) {
+      if (!d || d.type !== "state") return;
+
+      if (d.unoConnected) {
+        el.unoPill.textContent = `UNO Q LIVE (${d.unoIp})`;
+        el.unoPill.className = "pill ok";
+      } else {
+        el.unoPill.textContent = `UNO Q: WAITING (${d.unoIp})`;
+        el.unoPill.className = "pill warn";
+      }
+
+      const pct = Math.round(d.steer * 100);
+      el.gaugeThumb.style.left = `${50 + d.steer * 47}%`;
+      if (pct < -8) {
+        el.dirReadout.textContent = `◄ LEFT • ${Math.abs(pct)}%`;
+        el.dirReadout.className = "dir-readout dir-left";
+      } else if (pct > 8) {
+        el.dirReadout.textContent = `${pct}% • RIGHT ►`;
+        el.dirReadout.className = "dir-readout dir-right";
+      } else {
+        el.dirReadout.textContent = `CENTER • ${pct}%`;
+        el.dirReadout.className = "dir-readout dir-center";
+      }
+
+      if (d.knobClick && d.unoConnected) {
+        if (wizardStage < 3) {
+          capturePose(stageOrder[wizardStage], wizardStage + 1);
+        }
+      }
+
+      const m = d.modulesOk || {};
+      setDot(el.dotMov, d.unoConnected, m.movement);
+      setDot(el.dotBtn, d.unoConnected, m.buttons);
+      setDot(el.dotKnb, d.unoConnected, m.knob);
+      setDot(el.dotPix, d.unoConnected, m.pixels);
+      setDot(el.dotBuz, d.unoConnected, m.buzzer);
+
+      const r = d.raw || {};
+      el.liveMov.textContent = `ax: ${Number(r.ax || 0).toFixed(2)}g | ay: ${Number(r.ay || 0).toFixed(2)}g | az: ${Number(r.az || 0).toFixed(2)}g`;
+      el.liveKnb.textContent = `Encoder: ${r.kn ?? 0} | Click: ${r.kc ? "PRESSED!" : "Released"}`;
+
+      el.chipA.className = "b-chip" + (d.btnA ? " pressed" : "");
+      el.chipB.className = "b-chip" + (d.btnB ? " pressed" : "");
+      el.chipC.className = "b-chip" + (d.btnC ? " pressed" : "");
+
+      const cal = d.calibration;
+      if (cal) {
+        const fmt = (v) => `[${v.map((n) => Number(n).toFixed(2)).join(", ")}]`;
+        if (cal.center) el.vecCenter.textContent = fmt(cal.center);
+        if (cal.left) el.vecLeft.textContent = fmt(cal.left);
+        if (cal.right) el.vecRight.textContent = fmt(cal.right);
+        if (document.activeElement !== el.dzSlider) {
+          el.dzSlider.value = Math.round((cal.deadzone ?? 0.07) * 100);
+          el.dzVal.textContent = `${el.dzSlider.value}%`;
+        }
+        if (document.activeElement !== el.smSlider) {
+          el.smSlider.value = Math.round((cal.smoothing ?? 0.35) * 100);
+          el.smVal.textContent = `${el.smSlider.value}%`;
+        }
+        el.invertKnobChk.checked = Boolean(cal.invert_knob);
+      }
+    }
+
+    function connect() {
+      if (typeof window.io === "function" && window.location.port !== "8000") {
+        sio = window.io({ transports: ["websocket", "polling"] });
+        sio.on("connect", () => {
+          el.bridgePill.textContent = "UNO Q WEBUI: ONLINE";
+          el.bridgePill.className = "pill ok";
+          sio.emit("cmd", { cmd: "mode", mode: "calibrate" });
+        });
+        sio.on("disconnect", () => {
+          el.bridgePill.textContent = "UNO Q WEBUI: OFFLINE";
+          el.bridgePill.className = "pill warn";
+        });
+        sio.on("state", handleState);
+        return;
+      }
+
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        el.bridgePill.textContent = "BRIDGE: ONLINE";
+        el.bridgePill.className = "pill ok";
+      };
+      ws.onclose = () => {
+        el.bridgePill.textContent = "BRIDGE: OFFLINE";
+        el.bridgePill.className = "pill warn";
+        setTimeout(connect, 1500);
+      };
+      ws.onmessage = (ev) => {
+        handleState(JSON.parse(ev.data));
+      };
+    }
+
+    updateStepHighlight();
+    connect();
+  </script>
+</body>
+</html>

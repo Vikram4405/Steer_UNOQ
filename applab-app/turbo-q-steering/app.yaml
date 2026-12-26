@@ -1,4 +1,5 @@
 name: Turbo Q Steering v2
-description: "5-Modulino Steering Wheel, Purple Turbo, Countdown Pixels & Buzzer SFX"
+description: "Standalone Dual-Brain UNO Q Steering Wheel & TURBO Q Arcade Racer (WebUI :7000)"
 icon: 🏎️
-bricks: []
+bricks:
+  - arduino:web_ui: {}

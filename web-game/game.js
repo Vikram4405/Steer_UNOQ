@@ -7,8 +7,8 @@ import { ArcadeAudio } from "./audio.js?v=4";
 const DEFAULT_CONFIG = {
   gameTitle: "TURBO Q",
   subtitle: "DUAL ARDUINO UNO Q • MODULINO ARCADE",
-  defaultDurationSec: 45,
-  durationOptions: [30, 45, 60],
+  defaultDurationSec: 30,
+  durationOptions: [30],
   websocketUrl: "ws://localhost:8765",
   ctaHeadline: "BUILD WITH ARDUINO UNO Q + EDGE IMPULSE",
   ctaUrl: "arduino.cc/uno-q",
@@ -99,6 +99,8 @@ class TurboQGame {
       startBtn: document.getElementById("startBtn"),
       restartBtn: document.getElementById("restartBtn"),
       saveScoreBtn: document.getElementById("saveScoreBtn"),
+      lastRunBanner: document.getElementById("lastRunBanner"),
+      lastRunText: document.getElementById("lastRunText"),
       durBtns: Array.from(document.querySelectorAll(".dur-btn")),
       titleLeaderboard: document.getElementById("titleLeaderboard"),
       finishLeaderboard: document.getElementById("finishLeaderboard"),
@@ -118,8 +120,8 @@ class TurboQGame {
 
     // Game state: 'TITLE' | 'COUNTDOWN' | 'RACING' | 'FINISH'
     this.state = "TITLE";
-    this.raceDuration = 45;
-    this.timeLeft = 45;
+    this.raceDuration = 30;
+    this.timeLeft = 30;
     this.lastFinalSecBeep = 6;
     this.countdownTimer = 0;
     this.lastCountdownNum = 4;
@@ -180,6 +182,7 @@ class TurboQGame {
     this.scoreSaved = false;
 
     this.ws = null;
+    this.sio = null;
     this.lastTelemetrySent = 0;
 
     this.lastTime = performance.now();
@@ -206,7 +209,7 @@ class TurboQGame {
         this.config = { ...DEFAULT_CONFIG, ...data };
       }
     } catch (_) {}
-    this.raceDuration = this.config.defaultDurationSec || 45;
+    this.raceDuration = 30; // Fixed 30s arcade race
   }
 
   applyBranding() {
@@ -387,10 +390,6 @@ class TurboQGame {
     if (this.state === "TITLE") {
       if (code === "Enter" || code === "Space") {
         this.startCountdown();
-      } else if (code === "KeyQ" || code === "ArrowLeft") {
-        this.cycleDuration(-1);
-      } else if (code === "KeyE" || code === "ArrowRight") {
-        this.cycleDuration(1);
       }
       return;
     }
@@ -496,8 +495,27 @@ class TurboQGame {
     }
   }
 
-  // ==================== WEBSOCKET BRIDGE (UNO Q #1) ====================
+  // ==================== SOCKET.IO (UNO Q WebUI :7000) + WS FALLBACK ====================
   connectWebSocket() {
+    // 1. Standalone Arduino WebUI Brick (Socket.IO on same origin, e.g. http://192.168.1.19:7000)
+    if (typeof window.io === "function" && window.location.port !== "8000") {
+      const socket = window.io({ transports: ["websocket", "polling"] });
+      this.sio = socket;
+      socket.on("connect", () => {
+        socket.emit("cmd", { cmd: "mode", mode: "game" });
+      });
+      socket.on("state", (msg) => {
+        this.handleHardwareMessage(msg);
+      });
+      socket.on("disconnect", () => {
+        this.hwInput.connected = false;
+        this.el.wsStatus.textContent = "RECONNECTING";
+        this.el.wsStatus.className = "ws-pill offline";
+      });
+      return;
+    }
+
+    // 2. Fallback: local laptop_bridge.py WebSocket on ws://localhost:8765
     const params = new URLSearchParams(window.location.search);
     const url = params.get("ws") || this.config.websocketUrl;
     if (!url) return;
@@ -510,57 +528,7 @@ class TurboQGame {
         };
         ws.onmessage = (ev) => {
           try {
-            const msg = JSON.parse(ev.data);
-            const isUnoLive = msg.unoConnected !== undefined ? Boolean(msg.unoConnected) : true;
-            if (isUnoLive !== this.hwInput.connected) {
-              this.hwInput.connected = isUnoLive;
-              this.el.wsStatus.textContent = isUnoLive ? "UNO Q LIVE" : "KB MODE";
-              this.el.wsStatus.className = isUnoLive ? "ws-pill online" : "ws-pill offline";
-            }
-            if (!isUnoLive) return;
-
-            if (typeof msg.steer === "number") {
-              this.hwInput.steer = Math.max(-1, Math.min(1, msg.steer));
-            }
-            if (typeof msg.knobDelta === "number" && msg.knobDelta !== 0) {
-              if (this.state === "RACING") this.adjustPowerDial(msg.knobDelta * 5);
-              else if (this.state === "FINISH" && !this.scoreSaved) this.cycleInitialChar(Math.sign(msg.knobDelta));
-              else if (this.state === "TITLE") this.cycleDuration(Math.sign(msg.knobDelta));
-            }
-            if (msg.knobClick) {
-              if (this.state === "TITLE" || (this.state === "FINISH" && this.scoreSaved)) this.startCountdown();
-              else if (this.state === "FINISH") this.confirmInitialSlot(false);
-            }
-
-            const nextA = Boolean(msg.btnA);
-            const nextB = Boolean(msg.btnB);
-            const nextC = Boolean(msg.btnC);
-            const pressA = nextA && !this.hwInput.btnA;
-            const pressB = nextB && !this.hwInput.btnB;
-            const pressC = nextC && !this.hwInput.btnC;
-
-            // --- Modulino Buttons Menu & In-Game Navigation ---
-            if (this.state === "TITLE") {
-              if (pressA) this.cycleDuration(-1);
-              if (pressC) this.cycleDuration(1);
-              if (pressB) this.startCountdown(); // Button B = ENTER / START!
-            } else if (this.state === "RACING") {
-              if (pressA) this.tryActivateShield(); // Button A = 2.5s Neon Shield!
-              if (pressB) this.tryActivateTurbo();  // Button B = 3s Purple Turbo!
-              if (pressC) this.triggerSiren();      // Button C = Cyber Siren!
-            } else if (this.state === "FINISH") {
-              if (!this.scoreSaved) {
-                if (pressA) this.cycleInitialChar(-1);
-                if (pressC) this.cycleInitialChar(1);
-                if (pressB) this.confirmInitialSlot(false); // Button B = ENTER / CONFIRM!
-              } else {
-                if (pressB) this.startCountdown();          // Button B = RACE AGAIN!
-              }
-            }
-
-            this.hwInput.btnA = nextA;
-            this.hwInput.btnB = nextB;
-            this.hwInput.btnC = nextC;
+            this.handleHardwareMessage(JSON.parse(ev.data));
           } catch (_) {}
         };
         ws.onclose = () => {
@@ -576,17 +544,62 @@ class TurboQGame {
     tryConnect();
   }
 
+  handleHardwareMessage(msg) {
+    if (!msg || typeof msg !== "object") return;
+    const isUnoLive = msg.unoConnected !== undefined ? Boolean(msg.unoConnected) : true;
+    if (isUnoLive !== this.hwInput.connected) {
+      this.hwInput.connected = isUnoLive;
+      this.el.wsStatus.textContent = isUnoLive ? "UNO Q LIVE" : "KB MODE";
+      this.el.wsStatus.className = isUnoLive ? "ws-pill online" : "ws-pill offline";
+    }
+    if (!isUnoLive) return;
+
+    if (typeof msg.steer === "number") {
+      this.hwInput.steer = Math.max(-1, Math.min(1, msg.steer));
+    }
+    if (typeof msg.knobDelta === "number" && msg.knobDelta !== 0) {
+      if (this.state === "RACING") this.adjustPowerDial(msg.knobDelta * 5);
+    }
+    if (msg.knobClick) {
+      if (this.state === "TITLE") this.startCountdown();
+    }
+
+    const nextA = Boolean(msg.btnA);
+    const nextB = Boolean(msg.btnB);
+    const nextC = Boolean(msg.btnC);
+    const pressA = nextA && !this.hwInput.btnA;
+    const pressB = nextB && !this.hwInput.btnB;
+    const pressC = nextC && !this.hwInput.btnC;
+
+    if (this.state === "TITLE") {
+      if (pressB) this.startCountdown();
+    } else if (this.state === "RACING") {
+      if (pressA) this.tryActivateShield();
+      if (pressB) this.tryActivateTurbo();
+      if (pressC) this.triggerSiren();
+    }
+
+    this.hwInput.btnA = nextA;
+    this.hwInput.btnB = nextB;
+    this.hwInput.btnC = nextC;
+  }
+
   emitSfx(sfxId) {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    this.ws.send(JSON.stringify({ cmd: "sfx", id: sfxId }));
+    const payload = { cmd: "sfx", id: sfxId };
+    if (this.sio && this.sio.connected) {
+      this.sio.emit("cmd", payload);
+      return;
+    }
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(payload));
+    }
   }
 
   sendTelemetry(now) {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     if (now - this.lastTelemetrySent < 50) return; // 20 Hz
     this.lastTelemetrySent = now;
     const countdownStep = this.state === "COUNTDOWN" ? Math.max(0, Math.ceil(this.countdownTimer)) : -1;
-    this.ws.send(JSON.stringify({
+    const payload = {
       state: this.state,
       countdown: countdownStep,
       rpmPct: Number(this.rpmPct.toFixed(2)),
@@ -595,7 +608,14 @@ class TurboQGame {
       shieldActive: this.shieldActive,
       turn: this.currentTurn,
       powerDial: this.powerDial
-    }));
+    };
+    if (this.sio && this.sio.connected) {
+      this.sio.emit("telemetry", payload);
+      return;
+    }
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(payload));
+    }
   }
 
   // ==================== GAME FLOW ====================
@@ -639,25 +659,28 @@ class TurboQGame {
   }
 
   finishRace() {
-    this.state = "FINISH";
+    this.state = "TITLE";
     this.nosActive = false;
     this.shieldActive = false;
     this.audio.stopEngine();
     this.audio.playFinish();
     this.emitSfx(SFX.FINISH);
+
+    // Save run to booth leaderboard and show Last Run summary right on the Start Menu!
+    const finalPts = Math.floor(this.score);
+    const distKm = (this.distanceMeters / 1000).toFixed(2);
+    const topKmh = Math.round(this.topSpeedKmh);
+    this.saveLeaderboardScore("UNO", finalPts, this.raceDuration);
+
+    if (this.el.lastRunBanner && this.el.lastRunText) {
+      this.el.lastRunText.textContent = `LAST RUN: ${finalPts.toLocaleString()} PTS • ${distKm} km • ${topKmh} km/h`;
+      this.el.lastRunBanner.classList.remove("hidden");
+    }
+
+    // Go directly back to the Start Menu so the next player can press Btn B immediately!
     this.el.hud.classList.add("hidden");
-    this.el.finishScreen.classList.remove("hidden");
-
-    this.el.finalScore.textContent = Math.floor(this.score).toLocaleString();
-    this.el.finalDistance.textContent = `${(this.distanceMeters / 1000).toFixed(2)} km`;
-    this.el.finalTopSpeed.textContent = `${Math.round(this.topSpeedKmh)} km/h`;
-    this.el.finalNearMiss.textContent = String(this.nearMissCount);
-
-    this.initials = [0, 0, 0];
-    this.activeSlot = 0;
-    this.scoreSaved = false;
-    this.el.initialsBox.classList.remove("hidden");
-    this.updateInitialSlotsUI();
+    this.el.finishScreen.classList.add("hidden");
+    this.el.titleScreen.classList.remove("hidden");
     this.renderLeaderboards();
   }
 

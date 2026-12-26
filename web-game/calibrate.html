@@ -450,9 +450,11 @@
     </section>
   </main>
 
+  <script src="libs/socket.io.min.js"></script>
   <script>
     const wsUrl = `ws://${location.hostname || "localhost"}:8765`;
     let ws = null;
+    let sio = null;
     let wizardStage = 0; // 0 -> center, 1 -> left, 2 -> right, 3 -> done
     const stageOrder = ["center", "left", "right"];
 
@@ -486,6 +488,10 @@
     };
 
     function send(obj) {
+      if (sio && sio.connected) {
+        sio.emit("cmd", obj);
+        return;
+      }
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(obj));
       }
@@ -541,7 +547,85 @@
       dotEl.className = "dot " + (!connected ? "" : (ok ? "ok" : "err"));
     }
 
+    function handleState(d) {
+      if (!d || d.type !== "state") return;
+
+      if (d.unoConnected) {
+        el.unoPill.textContent = `UNO Q LIVE (${d.unoIp})`;
+        el.unoPill.className = "pill ok";
+      } else {
+        el.unoPill.textContent = `UNO Q: WAITING (${d.unoIp})`;
+        el.unoPill.className = "pill warn";
+      }
+
+      const pct = Math.round(d.steer * 100);
+      el.gaugeThumb.style.left = `${50 + d.steer * 47}%`;
+      if (pct < -8) {
+        el.dirReadout.textContent = `◄ LEFT • ${Math.abs(pct)}%`;
+        el.dirReadout.className = "dir-readout dir-left";
+      } else if (pct > 8) {
+        el.dirReadout.textContent = `${pct}% • RIGHT ►`;
+        el.dirReadout.className = "dir-readout dir-right";
+      } else {
+        el.dirReadout.textContent = `CENTER • ${pct}%`;
+        el.dirReadout.className = "dir-readout dir-center";
+      }
+
+      if (d.knobClick && d.unoConnected) {
+        if (wizardStage < 3) {
+          capturePose(stageOrder[wizardStage], wizardStage + 1);
+        }
+      }
+
+      const m = d.modulesOk || {};
+      setDot(el.dotMov, d.unoConnected, m.movement);
+      setDot(el.dotBtn, d.unoConnected, m.buttons);
+      setDot(el.dotKnb, d.unoConnected, m.knob);
+      setDot(el.dotPix, d.unoConnected, m.pixels);
+      setDot(el.dotBuz, d.unoConnected, m.buzzer);
+
+      const r = d.raw || {};
+      el.liveMov.textContent = `ax: ${Number(r.ax || 0).toFixed(2)}g | ay: ${Number(r.ay || 0).toFixed(2)}g | az: ${Number(r.az || 0).toFixed(2)}g`;
+      el.liveKnb.textContent = `Encoder: ${r.kn ?? 0} | Click: ${r.kc ? "PRESSED!" : "Released"}`;
+
+      el.chipA.className = "b-chip" + (d.btnA ? " pressed" : "");
+      el.chipB.className = "b-chip" + (d.btnB ? " pressed" : "");
+      el.chipC.className = "b-chip" + (d.btnC ? " pressed" : "");
+
+      const cal = d.calibration;
+      if (cal) {
+        const fmt = (v) => `[${v.map((n) => Number(n).toFixed(2)).join(", ")}]`;
+        if (cal.center) el.vecCenter.textContent = fmt(cal.center);
+        if (cal.left) el.vecLeft.textContent = fmt(cal.left);
+        if (cal.right) el.vecRight.textContent = fmt(cal.right);
+        if (document.activeElement !== el.dzSlider) {
+          el.dzSlider.value = Math.round((cal.deadzone ?? 0.07) * 100);
+          el.dzVal.textContent = `${el.dzSlider.value}%`;
+        }
+        if (document.activeElement !== el.smSlider) {
+          el.smSlider.value = Math.round((cal.smoothing ?? 0.35) * 100);
+          el.smVal.textContent = `${el.smSlider.value}%`;
+        }
+        el.invertKnobChk.checked = Boolean(cal.invert_knob);
+      }
+    }
+
     function connect() {
+      if (typeof window.io === "function" && window.location.port !== "8000") {
+        sio = window.io({ transports: ["websocket", "polling"] });
+        sio.on("connect", () => {
+          el.bridgePill.textContent = "UNO Q WEBUI: ONLINE";
+          el.bridgePill.className = "pill ok";
+          sio.emit("cmd", { cmd: "mode", mode: "calibrate" });
+        });
+        sio.on("disconnect", () => {
+          el.bridgePill.textContent = "UNO Q WEBUI: OFFLINE";
+          el.bridgePill.className = "pill warn";
+        });
+        sio.on("state", handleState);
+        return;
+      }
+
       ws = new WebSocket(wsUrl);
       ws.onopen = () => {
         el.bridgePill.textContent = "BRIDGE: ONLINE";
@@ -553,72 +637,7 @@
         setTimeout(connect, 1500);
       };
       ws.onmessage = (ev) => {
-        const d = JSON.parse(ev.data);
-        if (d.type !== "state") return;
-
-        // UNO Q status
-        if (d.unoConnected) {
-          el.unoPill.textContent = `UNO Q LIVE (${d.unoIp})`;
-          el.unoPill.className = "pill ok";
-        } else {
-          el.unoPill.textContent = `UNO Q: WAITING (${d.unoIp})`;
-          el.unoPill.className = "pill warn";
-        }
-
-        // Steering readout
-        const pct = Math.round(d.steer * 100);
-        el.gaugeThumb.style.left = `${50 + d.steer * 47}%`;
-        if (pct < -8) {
-          el.dirReadout.textContent = `◄ LEFT • ${Math.abs(pct)}%`;
-          el.dirReadout.className = "dir-readout dir-left";
-        } else if (pct > 8) {
-          el.dirReadout.textContent = `${pct}% • RIGHT ►`;
-          el.dirReadout.className = "dir-readout dir-right";
-        } else {
-          el.dirReadout.textContent = `CENTER • ${pct}%`;
-          el.dirReadout.className = "dir-readout dir-center";
-        }
-
-        // Hands-free Knob Click advances wizard!
-        if (d.knobClick && d.unoConnected) {
-          if (wizardStage < 3) {
-            capturePose(stageOrder[wizardStage], wizardStage + 1);
-          }
-        }
-
-        // Module dots & live values
-        const m = d.modulesOk || {};
-        setDot(el.dotMov, d.unoConnected, m.movement);
-        setDot(el.dotBtn, d.unoConnected, m.buttons);
-        setDot(el.dotKnb, d.unoConnected, m.knob);
-        setDot(el.dotPix, d.unoConnected, m.pixels);
-        setDot(el.dotBuz, d.unoConnected, m.buzzer);
-
-        const r = d.raw || {};
-        el.liveMov.textContent = `ax: ${Number(r.ax || 0).toFixed(2)}g | ay: ${Number(r.ay || 0).toFixed(2)}g | az: ${Number(r.az || 0).toFixed(2)}g`;
-        el.liveKnb.textContent = `Encoder: ${r.kn ?? 0} | Click: ${r.kc ? "PRESSED!" : "Released"}`;
-
-        el.chipA.className = "b-chip" + (d.btnA ? " pressed" : "");
-        el.chipB.className = "b-chip" + (d.btnB ? " pressed" : "");
-        el.chipC.className = "b-chip" + (d.btnC ? " pressed" : "");
-
-        // Sync saved calibration vectors
-        const cal = d.calibration;
-        if (cal) {
-          const fmt = (v) => `[${v.map((n) => Number(n).toFixed(2)).join(", ")}]`;
-          if (cal.center) el.vecCenter.textContent = fmt(cal.center);
-          if (cal.left) el.vecLeft.textContent = fmt(cal.left);
-          if (cal.right) el.vecRight.textContent = fmt(cal.right);
-          if (document.activeElement !== el.dzSlider) {
-            el.dzSlider.value = Math.round((cal.deadzone ?? 0.07) * 100);
-            el.dzVal.textContent = `${el.dzSlider.value}%`;
-          }
-          if (document.activeElement !== el.smSlider) {
-            el.smSlider.value = Math.round((cal.smoothing ?? 0.35) * 100);
-            el.smVal.textContent = `${el.smSlider.value}%`;
-          }
-          el.invertKnobChk.checked = Boolean(cal.invert_knob);
-        }
+        handleState(JSON.parse(ev.data));
       };
     }
 
