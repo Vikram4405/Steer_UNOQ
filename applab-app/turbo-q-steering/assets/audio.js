@@ -100,9 +100,33 @@ export class ArcadeAudio {
   }
 
   playHorn() {
-    // Sci-fi Cyber Siren ("WOO-OOP!")
-    this._tone(620, 0.14, "triangle", 0.14, 1020);
-    setTimeout(() => this._tone(620, 0.20, "triangle", 0.14, 1240), 145);
+    // Iconic meme MLG stutter AIRHORN: "BAP-BAP-BAP-BAAAAAAAA!"
+    const blast = (delayMs, dur) => {
+      setTimeout(() => {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const freqs = [466.16, 470.5, 587.33]; // Slightly detuned brassy airhorn chord!
+        freqs.forEach((f) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(f, now);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.96, now + dur);
+          gain.gain.setValueAtTime(0.065, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        });
+      }, delayMs);
+    };
+    blast(0, 0.085);
+    blast(95, 0.085);
+    blast(190, 0.085);
+    blast(290, 0.44);
   }
 
   playShieldOn() {

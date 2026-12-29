@@ -1,4 +1,4 @@
-import { ArcadeAudio } from "./audio.js?v=4";
+import { ArcadeAudio } from "./audio.js?v=7";
 
 // ============================================================================
 // TURBO Q — OutRun-Style Neon Arcade Racer (Dual UNO Q + Modulino Ready)
@@ -491,7 +491,9 @@ class TurboQGame {
     }
     if (cleared) {
       this.score += 120;
-      this.showCallout("WOO-OOP! TRAFFIC CLEARED +120");
+      this.showCallout("MLG AIRHORN! +120");
+    } else {
+      this.showCallout("BAP-BAP-BAP-BAAAA!");
     }
   }
 
@@ -599,9 +601,13 @@ class TurboQGame {
     if (now - this.lastTelemetrySent < 50) return; // 20 Hz
     this.lastTelemetrySent = now;
     const countdownStep = this.state === "COUNTDOWN" ? Math.max(0, Math.ceil(this.countdownTimer)) : -1;
+    const finalSec = (this.state === "RACING" && this.timeLeft <= 5.0 && this.timeLeft > 0)
+      ? Math.ceil(this.timeLeft)
+      : -1;
     const payload = {
       state: this.state,
       countdown: countdownStep,
+      finalSec,
       rpmPct: Number(this.rpmPct.toFixed(2)),
       redline: this.rpmPct >= 0.92 && !this.nosActive,
       nosActive: this.nosActive,
@@ -814,12 +820,14 @@ class TurboQGame {
 
     if (this.state !== "RACING") return;
 
-    // Timer + Final 5-second buzzer ticks!
+    // Timer + Final 5-second buzzer & 8x13 matrix hype countdown!
     this.timeLeft = Math.max(0, this.timeLeft - dt);
     const wholeSec = Math.ceil(this.timeLeft);
     if (wholeSec <= 5 && wholeSec >= 1 && wholeSec < this.lastFinalSecBeep) {
       this.lastFinalSecBeep = wholeSec;
+      this.audio.playCountdown(false);
       this.emitSfx(SFX.FINAL_SEC);
+      this.showCallout(`${wholeSec}...`);
     }
     if (this.timeLeft <= 0) {
       this.finishRace();

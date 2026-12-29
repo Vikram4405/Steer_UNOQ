@@ -1,60 +1,70 @@
-# TURBO Q — Arduino UNO Q Dual-Brain Steering Wheel & Arcade Racer
+# 🏎️ TURBO Q — A Ridiculously Fun Arduino UNO Q Steering Wheel & Arcade Racer
 
-An interactive,  OutRun-style neon arcade racing game controlled by an **Arduino UNO Q** steering wheel with **5 daisy-chained Qwiic Modulinos** — engineered to offload animations, matrix rendering, and audio sequencing to the **Qualcomm Dragonwing QRB2210** Linux MPU while keeping the **STM32U585** MCU as a deterministic 40 Hz hardware I/O driver.
+What happens when you grab an **Arduino UNO Q**, five **Qwiic Modulinos**, a piece of cardboard, and way too much nostalgia for classic OutRun-style arcade racers?
 
----
+You get **TURBO Q** — a completely wireless, standalone steering wheel that hosts its own neon retro racing game right inside the board. Plug it into a power bank, open the URL on your laptop, tablet, or TV, smash **Button B**, and start dodging traffic at fake 250 km/h while the wheel flashes, beeps, blasts an **MLG airhorn**, and animates a tiny pixel race car on its built-in **8×13 LED matrix**!
 
-## Hardware Architecture (UNO Q #1 — Steering Wheel)
-
-All 5 Modulinos are daisy-chained directly on the UNO Q's 3.3 V Qwiic (`Wire1`) port:
-
-| Module | I2C Address | Role |
-| :--- | :--- | :--- |
-| **Modulino Movement** | `0x6A` | 6-axis IMU tilt steering (with 3D gravity-vector Left/Center/Right calibration) |
-| **Modulino Buttons** | `0x7C` | **Btn A**: 2.5s Neon Shield (6s CD) / Menu `←` • **Btn B**: 3s Purple Turbo (5s CD) / Menu `ENTER` • **Btn C**: Cyber Siren / Menu `→` |
-| **Modulino Knob** | `0x74` | Endless 360° F1 Engine Power Dial (`50% ECO → 100% SPORT → 120% OVERDRIVE`) + Click |
-| **Modulino Pixels** | `0x6C` | F1 `3-2-1-GO!` Countdown lights, live RPM shift bar, pulsing Purple Turbo wave & Cyan Shield shimmer |
-| **Modulino Buzzer** | `0x3C` | 15-SFX non-blocking arcade melody sequencer driven by the QRB2210 |
-| **Onboard 8×13 LED Matrix** | Built-in | Countdown digits (`3 / 2 / 1 / GO`), live steering gauge, Turbo chevrons & Shield border |
-
-### Dual-Brain Split
-* **STM32U585 MCU (`applab-app/turbo-q-steering/sketch/sketch.ino`)**: Ultra-lean (~4 KB) deterministic 40 Hz Qwiic I2C driver exposing compact integer-only RPCs (`px1`, `px2`, `mx`, `bz`) via `Arduino_RouterBridge`.
-* **Qualcomm QRB2210 Linux MPU (`applab-app/turbo-q-steering/python/main.py`)**: Runs LED Pixel animations, 8×13 Matrix bitmap packing, the 15-SFX multi-note Buzzer sequencer thread, and 40 Hz Wi-Fi UDP streaming.
+No laptop scripts. No drivers. No calibration screens. Just power on and drive.
 
 ---
 
-## Quick Start
+## 🎮 What Does Everything Do?
 
-### 1. Deploy Standalone App to Arduino UNO Q (Zero Laptop Scripts Needed!)
-1. Open **Arduino App Lab** and connect to your UNO Q.
-2. Click **`+` (Create new App)** → **Import or install App** → select [`turbo-q-steering-v2.zip`](turbo-q-steering-v2.zip).
-3. Click **Run** (or set it as the board's default startup app so it launches automatically on boot!).
-4. Open **`http://Arduino.local:7000`** (or **`http://<UNO_Q_IP>:7000`**) in any browser on the same Wi-Fi!
-   * **Pulsing RED Pixels**: Waiting for a browser to connect.
-   * **Glowing GREEN Pixels**: Connected & Ready — press **Button B** to launch a fixed **30-second** race!
-   * **3D Calibration Studio**: `http://Arduino.local:7000/calibrate.html`
+All 5 Modulinos daisy-chain together over a single 3.3 V Qwiic (`Wire1`) cable — zero soldering required:
 
-### 2. Optional Local Laptop Fallback Mode
-```bash
-pip install websockets
-python laptop_bridge.py
+| Part | What It Does |
+| :--- | :--- |
+| **Modulino Movement** (`0x6A`) | Tilt left & right to steer! (Calibration is baked right in so it's grab-and-play.) |
+| **Modulino Buttons** (`0x7C`) | **A:** 2.5s **Neon Shield** (smash straight through traffic!) <br> **B:** **START / 3s Purple Turbo Power Mode** <br> **C:** **MLG Airhorn** (`BAP-BAP-BAP-BAAAAAAAA!`) to scare cars out of your lane |
+| **Modulino Knob** (`0x74`) | Twist 360° like an F1 rotary dial to crank your engine power from **50% (chill)** to **120% (overdrive!)** |
+| **Modulino Pixels** (`0x6C`) | Pulsing **RED** while waiting → Glowing **GREEN** when ready → **`3-2-1-GO!`** F1 start lights → live RPM shift bar → **Purple Turbo wave** → **Cyan Shield shimmer** → rainbow finish celebration |
+| **Modulino Buzzer** (`0x3C`) | Plays 15 non-blocking retro arcade sound effects: countdown beeps, turbo roar, shield smash, final 5-second ticks, MLG airhorn, and finish fanfare |
+| **Onboard 8×13 LED Matrix** | Radar sweep when waiting → zooming pixel car when ready → `3-2-1-GO!` → **mini scrolling OutRun highway with a live tilt-steering car!** → Turbo flame chevrons → Shield crest → Airhorn strobe → giant final `5-4-3-2-1` → waving checkered flag! |
+
+---
+
+## 🧠 Why It Feels So Snappy (Dual-Brain Setup)
+
+The UNO Q has two chips on one board, and this project actually puts both to work:
+
+* **STM32U585 MCU (`applab-app/turbo-q-steering/sketch/sketch.ino`)** — A tiny (~4 KB) real-time hardware driver that just polls the Qwiic Modulinos at **40 Hz** and executes compact integer-only RPC commands (`px1`, `px2`, `mx`, `bz`) via `Arduino_RouterBridge`.
+* **Qualcomm Dragonwing QRB2210 MPU (`applab-app/turbo-q-steering/python/main.py`)** — The quad-core Linux side runs **all** the fun stuff: 3D tilt-vector math, Pixel & 8×13 Matrix animations, the 15-SFX melody sequencer thread, and Arduino App Lab's built-in **`arduino:web_ui`** Brick (FastAPI + Socket.IO on port `7000`) serving the game directly to any browser on your Wi-Fi!
+
+```text
+5 Modulinos ──(Qwiic I2C)──▶ STM32U585 ──(RouterBridge RPC)──▶ QRB2210 (WebUI :7000) ──(Wi-Fi)──▶ Any Browser
 ```
-*(Or double-click `START_TURBO_Q.bat` on Windows to serve `http://localhost:8000`.)*
 
 ---
 
-## Customization
-Edit [`web-game/config.json`](web-game/config.json) to customize trackside neon billboards, race duration options (`30s / 45s / 60s`), game title, and end-screen CTA link in seconds — no build step required.
+## 🚀 Try It Yourself!
 
-## Controls Summary
+1. Open **Arduino App Lab** and connect to your **Arduino UNO Q**.
+2. Click **`+` (Create new App)** → **Import or install App** → pick [`turbo-q-steering-v2.zip`](turbo-q-steering-v2.zip).
+3. Click **Run** (pro tip: set it as the board's default startup app so it launches automatically on a power bank!).
+4. Open **`http://Arduino.local:7000`** (or `http://<UNO_Q_IP>:7000`) in any browser on the same Wi-Fi.
+5. Watch the Modulino Pixels flip from **pulsing RED → glowing GREEN**, tap **Button B**, and go beat the high score in 30 seconds!
 
-| Action | Steering Wheel (Modulino) | Keyboard Fallback |
-| :--- | :--- | :--- |
-| **Throttle** | Constant Auto-Throttle | Automatic |
-| **Steer** | Tilt Wheel (**Movement**) | `A` / `D` or `←` / `→` |
-| **Engine Power (50–120%)** | Twist **Knob** | `Q` / `E`, `↑` / `↓`, or Mouse Wheel |
-| **2.5s Neon Shield Smash** | **Button A** | `S` or `Shift` |
-| **3s Purple Turbo Power** | **Button B** | `Space` or `N` |
-| **Cyber Siren (Clear Traffic)** | **Button C** | `H` |
-| **Menu Navigation & Confirm** | **Btn A (`←`) • Btn C (`→`) • Btn B (`ENTER`)** | `←` / `→` + `Enter` |
-| **CV High-Contrast Mode** | — | `V` *(for UNO Q #2 Camera Co-Pilot)* |
+*(Don't have the hardware yet? You can still play `web-game/index.html` right on your keyboard using `A/D` or `←/→` to steer, `Q/E` for power, `S` for Shield, `Space` for Turbo, and `H` for the MLG Airhorn!)*
+
+---
+
+## 🖨️ Bonus: 3D-Printable F1-Yoke Enclosure
+
+Built it on cardboard first, then modeled a two-piece 3D-printable shell matching the exact layout:
+* [`cad/turbo_q_steering_enclosure.step`](cad/turbo_q_steering_enclosure.step) — full parametric assembly
+* [`cad/turbo_q_steering_enclosure_solid_0.stl`](cad/turbo_q_steering_enclosure_solid_0.stl) — Base Shell (prints flat, support-free)
+* [`cad/turbo_q_steering_enclosure_solid_1.stl`](cad/turbo_q_steering_enclosure_solid_1.stl) — Front Faceplate (flip face-down, support-free)
+* [`cad/turbo_q_steering_enclosure.py`](cad/turbo_q_steering_enclosure.py) — Build123d source if you want to tweak the layout or hole sizes
+
+---
+
+## 🔧 Make It Yours
+* Want your own trackside billboards, game name, or colors? Edit [`web-game/config.json`](web-game/config.json) (and copy to `applab-app/turbo-q-steering/assets/config.json`).
+* Mounting the accelerometer differently? Update the 3 vectors (`center`, `left`, `right`) right at the top of [`applab-app/turbo-q-steering/python/main.py`](applab-app/turbo-q-steering/python/main.py).
+
+## 💡 Quick Safety Tip
+If you power the wheel straight from a laptop plugged into a 2-prong wall charger, you might feel a tiny harmless buzz/tingle on the exposed Modulino metal edges (classic charger leakage current). Run it on a **USB-C power bank** — it's 100% wireless and completely isolated!
+
+---
+
+Built for fun with **Arduino UNO Q**, **Modulinos**, and way too many horn blasts. Feel free to fork it, remix the tracks, print the shell, and race your friends! 🏁

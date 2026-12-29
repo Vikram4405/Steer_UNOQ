@@ -1,12 +1,13 @@
-# Turbo Q Steering (Arduino UNO Q + 5 Modulinos)
+# Turbo Q Steering — Arduino UNO Q + 5 Modulinos
 
-Streams all 5 daisy-chained Qwiic Modulinos at 40 Hz to the **Turbo Q** Calibration Studio & Arcade Racing Game on your laptop over Wi-Fi UDP:
+Standalone wireless steering wheel & neon arcade racer powered by **Arduino UNO Q** (`STM32U585` + `Qualcomm QRB2210`) and **Arduino App Lab `WebUI` (`:7000`)**.
 
-- **Modulino Movement (`0x6A`)**: 3D Tilt Steering
-- **Modulino Buttons (`0x7C`)**: Button A (Drift/Brake), Button B (NOS), Button C (Horn) + Button LEDs
-- **Modulino Knob (`0x74`)**: 360° Engine Power Dial + Push-Click (Hands-free Calibration & Start)
-- **Modulino Pixels (`0x6C`)**: Live Left/Center/Right Calibration Bar & F1 RPM Shift Lights
-- **Modulino Buzzer (`0x3C`)**: Startup Self-Test, Calibration Beeps & Race Alerts
-- **Onboard 8x13 LED Matrix**: Real-Time Steering Position & Button Indicator
+- **Button A**: 2.5s Neon Shield (smash through traffic!)
+- **Button B**: Start Race / 3s Purple Turbo Power Mode
+- **Button C**: MLG Airhorn (`BAP-BAP-BAP-BAAAA!`)
+- **Knob**: 360° F1 Engine Power Dial (`50%–120%`)
+- **Movement**: Tilt Steering (pre-calibrated!)
+- **Pixels**: Red (waiting) → Green (ready) → F1 Countdown → RPM / Purple Turbo / Cyan Shield
+- **8×13 Matrix**: Mini scrolling OutRun highway with a live tilt-steering pixel car + event animations + final 5s countdown + waving checkered flag!
 
-Click **Run** in Arduino App Lab, then open **http://localhost:8000/calibrate.html** on your laptop!
+Click **Run**, open **`http://Arduino.local:7000`**, and press **Button B** to play!
